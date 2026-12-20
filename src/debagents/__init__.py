@@ -1,11 +1,40 @@
-from debagents.models import gemini, groq
+
+from debagents.graph import debate_graph
+from debagents.state import create_initial_state
 
 
 def main():
-    prompt = "Explain Agentic AI in one sentence."
+    print("\n===== DebAgents =====\n")
 
-    gemini_response = gemini.invoke(prompt)
-    print("Gemini:", gemini_response.text)
+    topic = input("Enter your debate topic: ")
 
-    groq_response = groq.invoke(prompt)
-    print("Groq:", groq_response.text)
+    context = input("Additional context (optional): ")
+
+    initial_state = create_initial_state(
+        topic=topic,
+        context=context,
+        max_rounds=2
+    )
+
+    print("\nStarting debate...\n")
+
+    result = debate_graph.invoke(initial_state)
+
+    print("\n===== DEBATE ARGUMENTS =====\n")
+
+    for argument in result["arguments"]:
+        print(f"\n{argument.speaker}")
+        print(f"Position: {argument.position}")
+        print(f"Claim: {argument.claim}")
+        print(f"Reasoning: {argument.reasoning}")
+        print(f"Confidence: {argument.confidence}")
+
+    print("\n===== FINAL VERDICT =====\n")
+
+    verdict = result["verdict"]
+
+    print("Outcome:", verdict.outcome)
+    print("Summary:", verdict.summary)
+    print("Confidence:", verdict.confidence)
+
+    print("\n===== DEBATE COMPLETED =====\n")

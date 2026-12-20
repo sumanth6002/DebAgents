@@ -1,0 +1,56 @@
+
+from typing import Annotated, TypedDict, Literal
+import operator
+
+from langchain_core.messages import AnyMessage
+from langgraph.graph.message import add_messages
+
+from debagents.schemas import DebateArgument, DebateVerdict
+
+
+class DebateState(TypedDict):
+    # Original debate information
+    topic: str
+    context: str
+
+    # Debate progress
+    current_round: int
+    max_rounds: int
+
+    # Conversation history
+    messages: Annotated[list[AnyMessage], add_messages]
+
+    # Arguments collected from participating agents
+    arguments: Annotated[list[DebateArgument], operator.add]
+
+    # Final assessment
+    verdict: DebateVerdict | None
+
+    # Execution status
+    status: Literal[
+        "pending",
+        "in_progress",
+        "completed",
+        "needs_input"
+    ]
+
+    moderator_feedback: str
+
+
+def create_initial_state(
+    topic: str,
+    context: str = "",
+    max_rounds: int = 3
+) -> DebateState:
+
+    return {
+        "topic": topic,
+        "context": context,
+        "current_round": 0,
+        "max_rounds": max_rounds,
+        "messages": [],
+        "arguments": [],
+        "verdict": None,
+        "status": "pending",
+        "moderator_feedback": ""
+    }

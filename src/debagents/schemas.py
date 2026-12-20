@@ -1,0 +1,31 @@
+
+from pydantic import BaseModel, Field
+from typing import Literal
+
+
+class DebateArgument(BaseModel):
+    """Represents an argument presented by a debate participant."""
+
+    speaker: str
+    position: Literal["support", "oppose", "neutral"]
+    claim: str
+    reasoning: str
+    evidence: list[str] = Field(default_factory=list)
+    round_number: int = Field(ge=1)
+    confidence: float = Field(ge=0, le=1)
+
+
+class DebateVerdict(BaseModel):
+    """Represents the final assessment of a debate."""
+
+    outcome: Literal[
+        "supports",
+        "opposes",
+        "conditional",
+        "inconclusive"
+    ]
+
+    summary: str
+    strongest_arguments: list[str] = Field(default_factory=list)
+    unresolved_questions: list[str] = Field(default_factory=list)
+    confidence: float = Field(ge=0, le=1)
