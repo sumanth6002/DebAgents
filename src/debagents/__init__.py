@@ -7,34 +7,65 @@ def main():
     print("\n===== DebAgents =====\n")
 
     topic = input("Enter your debate topic: ")
-
     context = input("Additional context (optional): ")
 
     initial_state = create_initial_state(
         topic=topic,
         context=context,
-        max_rounds=2
+        max_rounds=4
     )
 
-    print("\nStarting debate...\n")
+    print("\nStarting live debate...\n")
 
-    result = debate_graph.invoke(initial_state)
+    for update in debate_graph.stream(
+        initial_state,
+        stream_mode="updates"
+    ):
+        for node_name, data in update.items():
 
-    print("\n===== DEBATE ARGUMENTS =====\n")
+            if node_name in ["proponent", "opponent"]:
 
-    for argument in result["arguments"]:
-        print(f"\n{argument.speaker}")
-        print(f"Position: {argument.position}")
-        print(f"Claim: {argument.claim}")
-        print(f"Reasoning: {argument.reasoning}")
-        print(f"Confidence: {argument.confidence}")
+                for argument in data["arguments"]:
+                    print(f"\n{'=' * 50}")
+                    print(f"ROUND {argument.round_number}")
+                    print(f"Speaker: {argument.speaker}")
+                    print(f"Position: {argument.position}")
+                    print(f"\nClaim: {argument.claim}")
+                    print(f"\nReasoning: {argument.reasoning}")
+                    print(f"\nConfidence: {argument.confidence}")
 
-    print("\n===== FINAL VERDICT =====\n")
+                    if argument.evidence:
+                        print("\nEvidence (unverified):")
 
-    verdict = result["verdict"]
+                        for evidence in argument.evidence:
+                            print(f"- {evidence}")
 
-    print("Outcome:", verdict.outcome)
-    print("Summary:", verdict.summary)
-    print("Confidence:", verdict.confidence)
+            elif node_name == "moderator":
+
+                decision = data["moderator_decision"]
+
+                print("\n--- MODERATOR ---")
+                print("Decision:", decision.decision)
+                print("Reasoning:", decision.reasoning)
+
+                if decision.next_round_focus:
+                    print("Next focus:", decision.next_round_focus)
+
+            elif node_name == "judge":
+
+                verdict = data["verdict"]
+
+                print("\n===== FINAL VERDICT =====")
+                print("Outcome:", verdict.outcome)
+                print("Summary:", verdict.summary)
+                print("Confidence:", verdict.confidence)
+
+                print("\nStrongest arguments:")
+                for argument in verdict.strongest_arguments:
+                    print(f"- {argument}")
+
+                print("\nUnresolved questions:")
+                for question in verdict.unresolved_questions:
+                    print(f"- {question}")
 
     print("\n===== DEBATE COMPLETED =====\n")

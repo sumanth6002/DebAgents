@@ -29,3 +29,9 @@ class DebateVerdict(BaseModel):
     strongest_arguments: list[str] = Field(default_factory=list)
     unresolved_questions: list[str] = Field(default_factory=list)
     confidence: float = Field(ge=0, le=1)
+
+class ModeratorDecision(BaseModel):
+    decision: Literal["continue", "finish"]
+    reasoning: str
+    unresolved_issues: list[str] = Field(default_factory=list)
+    next_round_focus: str = ""

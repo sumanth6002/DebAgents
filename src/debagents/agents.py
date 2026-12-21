@@ -10,13 +10,18 @@ from debagents.prompts import (
     JUDGE_PROMPT,
 )
 
-from debagents.schemas import DebateArgument, DebateVerdict
+from debagents.schemas import (
+    DebateArgument,
+    DebateVerdict,
+    ModeratorDecision,
+)
 
 
 # Structured-output agents
 proponent_agent = gemini.with_structured_output(DebateArgument)
 opponent_agent = groq.with_structured_output(DebateArgument)
 judge_agent = gemini.with_structured_output(DebateVerdict)
+moderator_agent = gemini.with_structured_output(ModeratorDecision)
 
 
 def run_proponent(state: dict):
@@ -32,9 +37,17 @@ def run_proponent(state: dict):
         Previous arguments:
         {state['arguments']}
 
-        Present your next supporting argument.
+        Moderator's previous decision:
+        {state['moderator_decision']}
+
+        Address any unresolved issues identified by the
+        Moderator and present your next supporting argument.
         """)
     ])
+
+    response.round_number = state["current_round"] + 1
+    response.speaker = "Proponent"
+    response.position = "support"
 
     return {
         "arguments": [response],
@@ -60,10 +73,18 @@ def run_opponent(state: dict):
         Previous arguments:
         {state['arguments']}
 
-        Challenge the previous arguments and present
-        your strongest opposing argument.
+        Moderator's previous decision:
+        {state['moderator_decision']}
+
+        Address any unresolved issues identified by the
+        Moderator, challenge the previous arguments and
+        present your strongest opposing argument.
         """)
     ])
+
+    response.round_number = state["current_round"] + 1
+    response.speaker = "Opponent"
+    response.position = "oppose"
 
     return {
         "arguments": [response],
@@ -79,22 +100,34 @@ def run_opponent(state: dict):
 def run_moderator(state: dict):
     """Evaluate debate progress and decide whether to continue."""
 
-    response = gemini.invoke([
+    response = moderator_agent.invoke([
         SystemMessage(content=MODERATOR_PROMPT),
         HumanMessage(content=f"""
         Debate topic: {state['topic']}
+        Context: {state['context']}
 
-        Current round: {state['current_round']}
+        Completed rounds: {state['current_round']}
         Maximum rounds: {state['max_rounds']}
 
         Arguments so far:
         {state['arguments']}
 
-        Decide whether another debate round is necessary.
+        Decide whether another round would meaningfully
+        improve the debate.
+
+        Continue if important arguments remain unanswered.
+
+        Finish if further discussion would be repetitive
+        or unlikely to improve the conclusion.
+
+        Identify unresolved issues and specify what the
+        next round should focus on.
         """)
     ])
 
-    return {"moderator_feedback": response.text}
+    return {
+        "moderator_decision": response
+    }
 
 
 def run_judge(state: dict):
@@ -110,6 +143,7 @@ def run_judge(state: dict):
         {state['arguments']}
 
         Evaluate both sides and produce the final verdict.
+        Treat unverified evidence as unsupported claims.
         """)
     ])
 

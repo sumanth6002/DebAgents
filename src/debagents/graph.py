@@ -19,13 +19,19 @@ def increment_round(state: DebateState):
     }
 
 def should_continue(state: DebateState):
-    """Determine whether another round is allowed."""
 
-    if state["current_round"] < state["max_rounds"]:
+    if state["current_round"] >= state["max_rounds"]:
+        return "finish"
+
+    if state["current_round"] < 2:
         return "continue"
 
-    return "finish"
+    decision = state["moderator_decision"]
 
+    if decision is not None:
+        return decision.decision
+
+    return "continue"
 
 builder = StateGraph(DebateState)
 

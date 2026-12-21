@@ -5,7 +5,7 @@ import operator
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
-from debagents.schemas import DebateArgument, DebateVerdict
+from debagents.schemas import DebateArgument, DebateVerdict, ModeratorDecision
 
 
 class DebateState(TypedDict):
@@ -35,6 +35,7 @@ class DebateState(TypedDict):
     ]
 
     moderator_feedback: str
+    moderator_decision: ModeratorDecision | None
 
 
 def create_initial_state(
@@ -52,5 +53,6 @@ def create_initial_state(
         "arguments": [],
         "verdict": None,
         "status": "pending",
-        "moderator_feedback": ""
+        "moderator_feedback": "",
+        "moderator_decision": None
     }
