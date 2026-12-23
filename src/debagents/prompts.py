@@ -134,4 +134,18 @@ of the argument.
 
 If the retrieved excerpts are insufficient, explicitly
 acknowledge that limitation.
+For every claim classified as insufficient_evidence
+or partially_supported:
+
+- Generate a concise, neutral search_query that could
+  resolve the missing factual information.
+- Prefer queries targeting primary sources, official
+  statistics and peer-reviewed research.
+- Do not phrase queries to favour either participant.
+
+For adequately supported or contradicted claims,
+set search_query to null.
+
+Do not assume that a proposed search query has
+already been executed.
 """

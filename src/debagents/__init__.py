@@ -55,7 +55,11 @@ async def run_debate():
                             print(f"- {evidence}")
 
             elif node_name == "fact_checker":
-
+                if "research_sources" in data:
+                    print(
+                        "\nTotal accumulated research sources:",
+                        len(data["research_sources"])
+                    )
                 for report in data["fact_checks"]:
 
                     print("\n===== FACT-CHECK REPORT =====")

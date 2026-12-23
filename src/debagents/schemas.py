@@ -53,6 +53,14 @@ class ClaimVerification(BaseModel):
     reasoning: str
     source_urls: list[str] = Field(default_factory=list)
 
+    search_query: str | None = Field(
+        default=None,
+        description=(
+            "A neutral search query to investigate the claim "
+            "when existing evidence is insufficient."
+        )
+    )
+
 class FactCheckReport(BaseModel):
     """Verification report for a debate round."""
 
