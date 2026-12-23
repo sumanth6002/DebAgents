@@ -1,116 +1,163 @@
-
-from debagents.graph import debate_graph
-from debagents.state import create_initial_state
 import asyncio
+from uuid import uuid4
+
+
+def collect_human_response(payload: dict) -> dict:
+
+    print("\n===== HUMAN INTERVENTION =====")
+
+    print(
+        f"Completed round: "
+        f"{payload['round']}/{payload['max_rounds']}"
+    )
+
+    print(
+        "Moderator recommendation:",
+        payload["recommendation"]
+    )
+
+    print("\n1. Continue debate")
+    print("2. Redirect debate")
+    print("3. Finish and generate verdict")
+
+    while True:
+
+        choice = input("\nChoose an action: ").strip()
+
+        if choice == "1":
+
+            return {
+                "action": "continue",
+                "feedback": ""
+            }
+
+        if choice == "2":
+
+            feedback = input(
+                "Enter your instructions: "
+            ).strip()
+
+            if not feedback:
+                print("Instructions cannot be empty.")
+                continue
+
+            return {
+                "action": "redirect",
+                "feedback": feedback
+            }
+
+        if choice == "3":
+
+            return {
+                "action": "finish",
+                "feedback": ""
+            }
+
+        print("Invalid choice. Enter 1, 2 or 3.")
+
 
 async def run_debate():
+
+    from langgraph.types import Command
+
+    from debagents.graph import debate_graph
+    from debagents.state import create_initial_state
+    from debagents.cli_renderer import render_update
+
     print("\n===== DebAgents =====\n")
 
-    topic = input("Enter your debate topic: ")
-    context = input("Additional context (optional): ")
+    topic = input("Enter your debate topic: ").strip()
+
+    if not topic:
+        print("Debate topic cannot be empty.")
+        return
+
+    context = input(
+        "Additional context (optional): "
+    ).strip()
+
+    while True:
+
+        raw_rounds = input(
+            "Maximum debate rounds [3]: "
+        ).strip()
+
+        try:
+
+            max_rounds = int(raw_rounds or "3")
+
+            if 1 <= max_rounds <= 10:
+                break
+
+        except ValueError:
+            pass
+
+        print("Enter a number between 1 and 10.")
+
+    interactive = input(
+        "Enable human intervention? [Y/n]: "
+    ).strip().lower() != "n"
 
     initial_state = create_initial_state(
         topic=topic,
         context=context,
-        max_rounds=2
+        max_rounds=max_rounds,
+        human_intervention_enabled=interactive
     )
 
+    thread_id = str(uuid4())
+
+    config = {
+        "configurable": {
+            "thread_id": thread_id
+        },
+        "recursion_limit": 100
+    }
+
+    print("\nDebate session:", thread_id)
     print("\nStarting live debate...\n")
 
-    async for update in debate_graph.astream(
-        initial_state,
-        stream_mode="updates"
-    ):
-        for node_name, data in update.items():
-            if node_name == "researcher":
+    graph_input = initial_state
 
-                print("\n===== RESEARCH FINDINGS =====\n")
-                print(data["research_findings"])
+    while True:
 
-                print("\n===== RETRIEVED SOURCES =====\n")
+        pending_interrupt = None
 
-                for index, source in enumerate(
-                    data["research_sources"], start=1
-                ):
-                    print(f"{index}. {source['title']}")
-                    print(f"   {source['url']}")
+        async for update in debate_graph.astream(
+            graph_input,
+            config=config,
+            stream_mode="updates"
+        ):
 
-                print("\n===== STARTING DEBATE =====\n")
-                
-            elif node_name in ["proponent", "opponent"]:
+            for node_name, data in update.items():
 
-                for argument in data["arguments"]:
-                    print(f"\n{'=' * 50}")
-                    print(f"ROUND {argument.round_number}")
-                    print(f"Speaker: {argument.speaker}")
-                    print(f"Position: {argument.position}")
-                    print(f"\nClaim: {argument.claim}")
-                    print(f"\nReasoning: {argument.reasoning}")
-                    print(f"\nConfidence: {argument.confidence}")
+                if node_name == "__interrupt__":
 
-                    if argument.evidence:
-                        print("\nEvidence (unverified):")
+                    pending_interrupt = data[0].value
 
-                        for evidence in argument.evidence:
-                            print(f"- {evidence}")
+                else:
 
-            elif node_name == "fact_checker":
-                if "research_sources" in data:
-                    print(
-                        "\nTotal accumulated research sources:",
-                        len(data["research_sources"])
-                    )
-                for report in data["fact_checks"]:
+                    render_update(node_name, data)
 
-                    print("\n===== FACT-CHECK REPORT =====")
-                    print(f"Round: {report.round_number}")
+        if pending_interrupt is None:
+            break
 
-                    for verification in report.verifications:
+        response = collect_human_response(
+            pending_interrupt
+        )
 
-                        print(f"\nSpeaker: {verification.speaker}")
-                        print(f"Claim: {verification.claim}")
-                        print(f"Verdict: {verification.verdict}")
-                        print(f"Reasoning: {verification.reasoning}")
+        graph_input = Command(
+            resume=response
+        )
 
-                        if verification.source_urls:
+    print("\n===== DEBATE COMPLETED =====")
 
-                            print("Sources:")
-
-                            for url in verification.source_urls:
-                                print(f"- {url}")
-
-                    print(f"\nSummary: {report.summary}")
-
-
-            elif node_name == "moderator":
-
-                decision = data["moderator_decision"]
-
-                print("\n--- MODERATOR ---")
-                print("Decision:", decision.decision)
-                print("Reasoning:", decision.reasoning)
-
-                if decision.next_round_focus:
-                    print("Next focus:", decision.next_round_focus)
-
-            elif node_name == "judge":
-
-                verdict = data["verdict"]
-
-                print("\n===== FINAL VERDICT =====")
-                print("Outcome:", verdict.outcome)
-                print("Summary:", verdict.summary)
-                print("Confidence:", verdict.confidence)
-
-                print("\nStrongest arguments:")
-                for argument in verdict.strongest_arguments:
-                    print(f"- {argument}")
-
-                print("\nUnresolved questions:")
-                for question in verdict.unresolved_questions:
-                    print(f"- {question}")
-
-    print("\n===== DEBATE COMPLETED =====\n")
 
 def main():
-    asyncio.run(run_debate())
+
+    try:
+        asyncio.run(run_debate())
+
+    except (KeyboardInterrupt, EOFError):
+
+        print("\nDebate session closed.")
