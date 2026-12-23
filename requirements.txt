@@ -5,3 +5,5 @@ langchain-groq
 python-dotenv
 pydantic
 langchain-tavily
+mcp #Official Python SDK for implementing MCP servers and clients
+langchain-mcp-adapters #Converts MCP tools into LangChain-compatible tools
