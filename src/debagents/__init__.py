@@ -1,9 +1,9 @@
 
 from debagents.graph import debate_graph
 from debagents.state import create_initial_state
+import asyncio
 
-
-def main():
+async def run_debate():
     print("\n===== DebAgents =====\n")
 
     topic = input("Enter your debate topic: ")
@@ -17,7 +17,7 @@ def main():
 
     print("\nStarting live debate...\n")
 
-    for update in debate_graph.stream(
+    async for update in debate_graph.astream(
         initial_state,
         stream_mode="updates"
     ):
@@ -107,3 +107,6 @@ def main():
                     print(f"- {question}")
 
     print("\n===== DEBATE COMPLETED =====\n")
+
+def main():
+    asyncio.run(run_debate())
