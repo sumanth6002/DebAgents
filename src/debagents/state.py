@@ -5,8 +5,9 @@ import operator
 from langchain_core.messages import AnyMessage
 from langgraph.graph.message import add_messages
 
-from debagents.schemas import DebateArgument, DebateVerdict, ModeratorDecision
+from debagents.schemas import DebateArgument, DebateVerdict, ModeratorDecision, FactCheckReport
 
+from typing import Any
 
 class DebateState(TypedDict):
     # Original debate information
@@ -35,8 +36,14 @@ class DebateState(TypedDict):
     ]
 
     moderator_feedback: str
+
     moderator_decision: ModeratorDecision | None
 
+    research_findings: str
+
+    research_sources: list[dict[str, Any]]
+
+    fact_checks: Annotated[list[FactCheckReport], operator.add]
 
 def create_initial_state(
     topic: str,
@@ -54,5 +61,8 @@ def create_initial_state(
         "verdict": None,
         "status": "pending",
         "moderator_feedback": "",
-        "moderator_decision": None
+        "moderator_decision": None,
+        "research_findings": "",
+        "research_sources": [],
+        "fact_checks": []
     }

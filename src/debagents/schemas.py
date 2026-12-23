@@ -35,3 +35,31 @@ class ModeratorDecision(BaseModel):
     reasoning: str
     unresolved_issues: list[str] = Field(default_factory=list)
     next_round_focus: str = ""
+
+
+class ClaimVerification(BaseModel):
+    """Assessment of an individual factual claim."""
+
+    speaker: str
+    claim: str
+
+    verdict: Literal[
+        "supported",
+        "contradicted",
+        "partially_supported",
+        "insufficient_evidence"
+    ]
+
+    reasoning: str
+    source_urls: list[str] = Field(default_factory=list)
+
+class FactCheckReport(BaseModel):
+    """Verification report for a debate round."""
+
+    round_number: int = Field(ge=1)
+
+    verifications: list[ClaimVerification] = Field(
+        default_factory=list
+    )
+
+    summary: str

@@ -12,7 +12,7 @@ def main():
     initial_state = create_initial_state(
         topic=topic,
         context=context,
-        max_rounds=4
+        max_rounds=2
     )
 
     print("\nStarting live debate...\n")
@@ -22,8 +22,22 @@ def main():
         stream_mode="updates"
     ):
         for node_name, data in update.items():
+            if node_name == "researcher":
 
-            if node_name in ["proponent", "opponent"]:
+                print("\n===== RESEARCH FINDINGS =====\n")
+                print(data["research_findings"])
+
+                print("\n===== RETRIEVED SOURCES =====\n")
+
+                for index, source in enumerate(
+                    data["research_sources"], start=1
+                ):
+                    print(f"{index}. {source['title']}")
+                    print(f"   {source['url']}")
+
+                print("\n===== STARTING DEBATE =====\n")
+                
+            elif node_name in ["proponent", "opponent"]:
 
                 for argument in data["arguments"]:
                     print(f"\n{'=' * 50}")
@@ -39,6 +53,30 @@ def main():
 
                         for evidence in argument.evidence:
                             print(f"- {evidence}")
+
+            elif node_name == "fact_checker":
+
+                for report in data["fact_checks"]:
+
+                    print("\n===== FACT-CHECK REPORT =====")
+                    print(f"Round: {report.round_number}")
+
+                    for verification in report.verifications:
+
+                        print(f"\nSpeaker: {verification.speaker}")
+                        print(f"Claim: {verification.claim}")
+                        print(f"Verdict: {verification.verdict}")
+                        print(f"Reasoning: {verification.reasoning}")
+
+                        if verification.source_urls:
+
+                            print("Sources:")
+
+                            for url in verification.source_urls:
+                                print(f"- {url}")
+
+                    print(f"\nSummary: {report.summary}")
+
 
             elif node_name == "moderator":
 
