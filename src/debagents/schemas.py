@@ -1,22 +1,23 @@
-
 from pydantic import BaseModel, Field
 from typing import Literal
 
 
 class DebateArgument(BaseModel):
-    """Represents an argument presented by a debate participant."""
 
     speaker: str
     position: Literal["support", "oppose", "neutral"]
     claim: str
     reasoning: str
-    evidence: list[str] = Field(default_factory=list)
+
+    evidence: list[str] = Field(
+        default_factory=list
+    )
+
     round_number: int = Field(ge=1)
     confidence: float = Field(ge=0, le=1)
 
 
 class DebateVerdict(BaseModel):
-    """Represents the final assessment of a debate."""
 
     outcome: Literal[
         "supports",
@@ -26,19 +27,43 @@ class DebateVerdict(BaseModel):
     ]
 
     summary: str
-    strongest_arguments: list[str] = Field(default_factory=list)
-    unresolved_questions: list[str] = Field(default_factory=list)
+
+    strongest_arguments: list[str] = Field(
+        default_factory=list
+    )
+
+    unresolved_questions: list[str] = Field(
+        default_factory=list
+    )
+
     confidence: float = Field(ge=0, le=1)
 
+
 class ModeratorDecision(BaseModel):
+
     decision: Literal["continue", "finish"]
     reasoning: str
-    unresolved_issues: list[str] = Field(default_factory=list)
+
+    unresolved_issues: list[str] = Field(
+        default_factory=list
+    )
+
     next_round_focus: str = ""
 
 
+class EvidenceReference(BaseModel):
+
+    source_url: str
+
+    quote: str = Field(
+        description=(
+            "Exact verbatim excerpt from the retrieved "
+            "source that supports or contradicts the claim."
+        )
+    )
+
+
 class ClaimVerification(BaseModel):
-    """Assessment of an individual factual claim."""
 
     speaker: str
     claim: str
@@ -51,7 +76,14 @@ class ClaimVerification(BaseModel):
     ]
 
     reasoning: str
-    source_urls: list[str] = Field(default_factory=list)
+
+    source_urls: list[str] = Field(
+        default_factory=list
+    )
+
+    evidence_references: list[EvidenceReference] = Field(
+        default_factory=list
+    )
 
     search_query: str | None = Field(
         default=None,
@@ -61,12 +93,45 @@ class ClaimVerification(BaseModel):
         )
     )
 
+
 class FactCheckReport(BaseModel):
-    """Verification report for a debate round."""
 
     round_number: int = Field(ge=1)
 
     verifications: list[ClaimVerification] = Field(
+        default_factory=list
+    )
+
+    summary: str
+
+
+class DebateEvaluation(BaseModel):
+
+    relevance: int = Field(ge=1, le=10)
+
+    logical_consistency: int = Field(ge=1, le=10)
+
+    evidence_quality: int = Field(ge=1, le=10)
+
+    balance: int = Field(ge=1, le=10)
+
+    counterargument_quality: int = Field(ge=1, le=10)
+
+    verdict_quality: int = Field(ge=1, le=10)
+
+    estimated_factual_claims: int = Field(ge=0)
+
+    estimated_covered_claims: int = Field(ge=0)
+
+    strengths: list[str] = Field(
+        default_factory=list
+    )
+
+    weaknesses: list[str] = Field(
+        default_factory=list
+    )
+
+    recommendations: list[str] = Field(
         default_factory=list
     )
 
