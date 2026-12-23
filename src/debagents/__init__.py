@@ -2,7 +2,7 @@ import asyncio
 from uuid import uuid4
 
 
-def collect_human_response(payload: dict) -> dict:
+def collect_human_response(payload: dict):
 
     print("\n===== HUMAN INTERVENTION =====")
 
@@ -16,13 +16,18 @@ def collect_human_response(payload: dict) -> dict:
         payload["recommendation"]
     )
 
+    print("Reasoning:", payload["reasoning"])
+
     print("\n1. Continue debate")
     print("2. Redirect debate")
     print("3. Finish and generate verdict")
+    print("4. Save and exit debate")
 
     while True:
 
-        choice = input("\nChoose an action: ").strip()
+        choice = input(
+            "\nChoose an action: "
+        ).strip()
 
         if choice == "1":
 
@@ -53,23 +58,81 @@ def collect_human_response(payload: dict) -> dict:
                 "feedback": ""
             }
 
-        print("Invalid choice. Enter 1, 2 or 3.")
+        if choice == "4":
+            return None
+
+        print("Invalid choice.")
 
 
-async def run_debate():
+async def execute_debate(
+    graph,
+    thread_id,
+    graph_input
+):
 
     from langgraph.types import Command
 
-    from debagents.graph import debate_graph
-    from debagents.state import create_initial_state
+    from debagents.sessions import (
+        make_config,
+        get_interrupt
+    )
+
     from debagents.cli_renderer import render_update
 
-    print("\n===== DebAgents =====\n")
+    config = make_config(thread_id)
 
-    topic = input("Enter your debate topic: ").strip()
+    while True:
+
+        async for update in graph.astream(
+            graph_input,
+            config=config,
+            stream_mode="updates"
+        ):
+
+            for node_name, data in update.items():
+
+                if node_name != "__interrupt__":
+                    render_update(node_name, data)
+
+        snapshot = await graph.aget_state(config)
+
+        pending = get_interrupt(snapshot)
+
+        if pending is None:
+
+            if snapshot.values.get(
+                "status"
+            ) == "completed":
+
+                print("\n===== DEBATE COMPLETED =====")
+
+            else:
+                print("\nDebate execution stopped.")
+
+            return
+
+        response = collect_human_response(pending)
+
+        if response is None:
+
+            print("\nDebate saved successfully.")
+            print("Session ID:", thread_id)
+
+            return
+
+        graph_input = Command(resume=response)
+
+
+async def start_debate(graph):
+
+    from debagents.state import create_initial_state
+
+    topic = input(
+        "\nEnter your debate topic: "
+    ).strip()
 
     if not topic:
-        print("Debate topic cannot be empty.")
+        print("Topic cannot be empty.")
         return
 
     context = input(
@@ -98,6 +161,8 @@ async def run_debate():
         "Enable human intervention? [Y/n]: "
     ).strip().lower() != "n"
 
+    thread_id = str(uuid4())
+
     initial_state = create_initial_state(
         topic=topic,
         context=context,
@@ -105,59 +170,270 @@ async def run_debate():
         human_intervention_enabled=interactive
     )
 
-    thread_id = str(uuid4())
-
-    config = {
-        "configurable": {
-            "thread_id": thread_id
-        },
-        "recursion_limit": 100
-    }
-
     print("\nDebate session:", thread_id)
-    print("\nStarting live debate...\n")
+    print("\nStarting live debate...")
 
-    graph_input = initial_state
+    await execute_debate(
+        graph,
+        thread_id,
+        initial_state
+    )
+
+
+async def select_session(
+    graph,
+    checkpointer,
+    resumable_only=False
+):
+
+    from debagents.sessions import list_sessions
+
+    sessions = await list_sessions(
+        graph,
+        checkpointer
+    )
+
+    if resumable_only:
+
+        sessions = [
+            session
+            for session in sessions
+            if session["status"] in (
+                "awaiting_input",
+                "in_progress"
+            )
+        ]
+
+    if not sessions:
+
+        print("\nNo matching debate sessions.")
+        return None
+
+    print("\n===== SAVED DEBATES =====\n")
+
+    for index, session in enumerate(
+        sessions, start=1
+    ):
+
+        print(f"{index}. {session['topic']}")
+
+        print(
+            f"   Status: {session['status']} | "
+            f"Rounds: {session['current_round']}/"
+            f"{session['max_rounds']}"
+        )
+
+        print(
+            f"   ID: {session['thread_id']}"
+        )
 
     while True:
 
-        pending_interrupt = None
+        choice = input(
+            "\nSelect session [0 to cancel]: "
+        ).strip()
 
-        async for update in debate_graph.astream(
-            graph_input,
-            config=config,
-            stream_mode="updates"
-        ):
+        try:
 
-            for node_name, data in update.items():
+            index = int(choice)
 
-                if node_name == "__interrupt__":
+            if index == 0:
+                return None
 
-                    pending_interrupt = data[0].value
+            if 1 <= index <= len(sessions):
 
-                else:
+                return sessions[index - 1][
+                    "thread_id"
+                ]
 
-                    render_update(node_name, data)
+        except ValueError:
+            pass
 
-        if pending_interrupt is None:
-            break
+        print("Invalid session number.")
+
+
+async def resume_debate(graph, checkpointer):
+
+    from langgraph.types import Command
+
+    from debagents.sessions import (
+        make_config,
+        get_interrupt
+    )
+
+    thread_id = await select_session(
+        graph,
+        checkpointer,
+        resumable_only=True
+    )
+
+    if thread_id is None:
+        return
+
+    snapshot = await graph.aget_state(
+        make_config(thread_id)
+    )
+
+    pending = get_interrupt(snapshot)
+
+    if pending is not None:
 
         response = collect_human_response(
-            pending_interrupt
+            pending
         )
 
-        graph_input = Command(
-            resume=response
+        if response is None:
+            return
+
+        graph_input = Command(resume=response)
+
+    else:
+
+        graph_input = None
+
+    await execute_debate(
+        graph,
+        thread_id,
+        graph_input
+    )
+
+
+async def view_debate(graph, checkpointer):
+
+    from debagents.sessions import (
+        make_config,
+        get_session_status
+    )
+
+    from debagents.cli_renderer import render_update
+
+    thread_id = await select_session(
+        graph,
+        checkpointer
+    )
+
+    if thread_id is None:
+        return
+
+    snapshot = await graph.aget_state(
+        make_config(thread_id)
+    )
+
+    state = snapshot.values
+
+    print("\n===== DEBATE HISTORY =====")
+
+    print("Topic:", state["topic"])
+    print("Context:", state["context"])
+
+    print(
+        "Status:",
+        get_session_status(snapshot)
+    )
+
+    if state.get("research_findings"):
+
+        render_update(
+            "researcher",
+            state
         )
 
-    print("\n===== DEBATE COMPLETED =====")
+    for argument in state.get("arguments", []):
+
+        render_update(
+            "proponent",
+            {"arguments": [argument]}
+        )
+
+    if state.get("fact_checks"):
+
+        render_update(
+            "fact_checker",
+            state
+        )
+
+    if state.get("verdict"):
+
+        render_update(
+            "judge",
+            state
+        )
+
+
+async def run_application():
+
+    from debagents.storage import open_checkpointer
+    from debagents.graph import build_graph
+    from debagents.sessions import export_session
+
+    async with open_checkpointer() as checkpointer:
+
+        graph = build_graph(checkpointer)
+
+        while True:
+
+            print("\n===== DebAgents =====\n")
+
+            print("1. Start new debate")
+            print("2. Resume saved debate")
+            print("3. View debate history")
+            print("4. Export debate as JSON")
+            print("5. Exit")
+
+            choice = input(
+                "\nChoose an option: "
+            ).strip()
+
+            if choice == "1":
+
+                await start_debate(graph)
+
+            elif choice == "2":
+
+                await resume_debate(
+                    graph,
+                    checkpointer
+                )
+
+            elif choice == "3":
+
+                await view_debate(
+                    graph,
+                    checkpointer
+                )
+
+            elif choice == "4":
+
+                thread_id = await select_session(
+                    graph,
+                    checkpointer
+                )
+
+                if thread_id is not None:
+
+                    path = await export_session(
+                        graph,
+                        thread_id
+                    )
+
+                    print("\nExport saved to:", path)
+
+            elif choice == "5":
+
+                print("\nExiting DebAgents.")
+                break
+
+            else:
+
+                print("Invalid option.")
 
 
 def main():
 
     try:
-        asyncio.run(run_debate())
+
+        asyncio.run(run_application())
 
     except (KeyboardInterrupt, EOFError):
 
-        print("\nDebate session closed.")
+        print("\nDebAgents closed.")

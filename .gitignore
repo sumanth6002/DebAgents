@@ -24,3 +24,10 @@ htmlcov/
 
 # Logs
 *.log
+
+# Local database and exports
+data/
+exports/
+*.db
+*.db-wal
+*.db-shm
