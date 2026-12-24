@@ -23,13 +23,21 @@ class CreateDebateRequest(BaseModel):
 
     human_intervention_enabled: bool = True
 
+    @model_validator(mode="after")
+    def trim_topic(self):
+        self.topic = self.topic.strip()
+        if len(self.topic) < 3:
+            raise ValueError("Enter a question or proposition with at least three characters.")
+        return self
+
 
 class ResumeDebateRequest(BaseModel):
 
     action: Literal[
         "continue",
         "redirect",
-        "finish"
+        "finish",
+        "clarify"
     ]
 
     feedback: str = Field(
@@ -41,11 +49,11 @@ class ResumeDebateRequest(BaseModel):
     def validate_feedback(self):
 
         if (
-            self.action == "redirect"
+            self.action in ("redirect", "clarify")
             and not self.feedback.strip()
         ):
             raise ValueError(
-                "Redirect requires feedback."
+                f"{self.action.capitalize()} requires feedback."
             )
 
         return self

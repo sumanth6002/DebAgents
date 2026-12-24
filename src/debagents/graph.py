@@ -4,6 +4,8 @@ from debagents.state import DebateState
 from debagents.researcher import run_researcher
 from debagents.fact_checker import run_fact_checker
 from debagents.human_input import run_human_input
+from debagents.runtime import instrument
+from debagents.workflows import answer_question, classify_query, clarify_query, draft_answer, workflow
 
 from debagents.agents import (
     run_proponent,
@@ -67,20 +69,30 @@ def build_graph(checkpointer):
 
     builder = StateGraph(DebateState)
 
-    builder.add_node("researcher", run_researcher)
-    builder.add_node("proponent", run_proponent)
-    builder.add_node("opponent", run_opponent)
-    builder.add_node("fact_checker", run_fact_checker)
+    for node, handler in {
+        "classifier": classify_query, "clarification": clarify_query,
+        "researcher": run_researcher, "factual_draft": draft_answer, "answer": answer_question,
+        "proponent": run_proponent, "opponent": run_opponent, "fact_checker": run_fact_checker,
+        "moderator": run_moderator, "judge": run_judge,
+    }.items():
+        builder.add_node(node, instrument(node, handler))
     builder.add_node("increment_round", increment_round)
-    builder.add_node("moderator", run_moderator)
     builder.add_node("human_input", run_human_input)
-    builder.add_node("judge", run_judge)
 
-    builder.add_edge(START, "researcher")
-    builder.add_edge("researcher", "proponent")
+    builder.add_edge(START, "classifier")
+    builder.add_conditional_edges("classifier", workflow, {
+        "clarification": "clarification", "factual": "researcher", "debate": "researcher",
+    })
+    builder.add_edge("clarification", "classifier")
+    builder.add_conditional_edges("researcher", workflow, {
+        "factual": "factual_draft", "debate": "proponent",
+    })
+    builder.add_edge("factual_draft", "fact_checker")
     builder.add_edge("proponent", "opponent")
     builder.add_edge("opponent", "fact_checker")
-    builder.add_edge("fact_checker", "increment_round")
+    builder.add_conditional_edges("fact_checker", workflow, {
+        "factual": "answer", "debate": "increment_round",
+    })
     builder.add_edge("increment_round", "moderator")
 
     builder.add_conditional_edges(
@@ -103,6 +115,7 @@ def build_graph(checkpointer):
     )
 
     builder.add_edge("judge", END)
+    builder.add_edge("answer", END)
 
     return builder.compile(
         checkpointer=checkpointer

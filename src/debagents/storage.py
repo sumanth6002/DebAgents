@@ -25,6 +25,10 @@ ALLOWED_SCHEMA_TYPES = [
     ("debagents.schemas", "FactCheckReport"),
     ("debagents.schemas", "EvidenceReference"),
     ("debagents.schemas", "DebateEvaluation"),
+    ("debagents.schemas", "QueryClassification"),
+    ("debagents.schemas", "AtomicClaim"),
+    ("debagents.schemas", "FactualDraft"),
+    ("debagents.schemas", "FactualAnswer"),
 ]
 
 

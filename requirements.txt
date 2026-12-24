@@ -11,3 +11,5 @@ langgraph-checkpoint-sqlite
 
 fastapi
 uvicorn
+chromadb>=1.0,<2
+tokenizers>=0.21,<0.23

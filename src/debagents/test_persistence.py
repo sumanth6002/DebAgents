@@ -11,21 +11,21 @@ from debagents.storage import open_checkpointer
 from debagents.schemas import DebateArgument
 
 
-class TestState(TypedDict):
+class CounterState(TypedDict):
 
     counter: int
     feedback: str
     argument: DebateArgument
 
 
-def increment(state: TestState):
+def increment(state: CounterState):
 
     return {
         "counter": state["counter"] + 1
     }
 
 
-def human_node(state: TestState):
+def human_node(state: CounterState):
 
     response = interrupt({
         "counter": state["counter"]
@@ -38,7 +38,7 @@ def human_node(state: TestState):
 
 def build_test_graph(checkpointer):
 
-    builder = StateGraph(TestState)
+    builder = StateGraph(CounterState)
 
     builder.add_node("increment", increment)
     builder.add_node("human", human_node)
@@ -136,6 +136,10 @@ async def main():
 
             print("Persistent resumption passed.")
             print("All persistence tests passed.")
+
+
+def test_checkpoint_roundtrip():
+    asyncio.run(main())
 
 
 if __name__ == "__main__":

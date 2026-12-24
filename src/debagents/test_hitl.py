@@ -5,19 +5,19 @@ from langgraph.checkpoint.memory import InMemorySaver
 from langgraph.types import interrupt, Command
 
 
-class TestState(TypedDict):
+class CounterState(TypedDict):
     counter: int
     feedback: str
 
 
-def increment(state: TestState):
+def increment(state: CounterState):
 
     return {
         "counter": state["counter"] + 1
     }
 
 
-def human_node(state: TestState):
+def human_node(state: CounterState):
 
     response = interrupt({
         "counter": state["counter"]
@@ -30,7 +30,7 @@ def human_node(state: TestState):
 
 def main():
 
-    builder = StateGraph(TestState)
+    builder = StateGraph(CounterState)
 
     builder.add_node("increment", increment)
     builder.add_node("human", human_node)
@@ -83,6 +83,10 @@ def main():
     print("Graph resumption passed.")
     print("Previous node was not repeated.")
     print("All HITL tests passed.")
+
+
+def test_human_interrupt():
+    main()
 
 
 if __name__ == "__main__":

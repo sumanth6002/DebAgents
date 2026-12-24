@@ -83,7 +83,8 @@ async def list_sessions(graph, checkpointer):
             "max_rounds": state.get(
                 "max_rounds", 0
             ),
-            "updated_at": snapshot.created_at
+            "updated_at": snapshot.created_at,
+            "workflow": state["classification"].kind if state.get("classification") else None,
         })
 
     return sessions

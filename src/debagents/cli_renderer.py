@@ -1,6 +1,19 @@
 def render_update(node_name: str, data: dict):
+    if node_name == "classifier":
+        classification = data["classification"]
+        print(f"\nWorkflow: {classification.kind}")
+        print(classification.reasoning)
+        for assumption in classification.assumptions:
+            print(f"Assumption: {assumption}")
 
-    if node_name == "researcher":
+    elif node_name == "answer":
+        answer = data["answer"]
+        print("\n===== ANSWER =====\n")
+        print(answer.summary)
+        for limitation in answer.limitations:
+            print(f"- {limitation}")
+
+    elif node_name == "researcher":
 
         print("\n===== RESEARCH FINDINGS =====\n")
         print(data["research_findings"])
@@ -15,9 +28,6 @@ def render_update(node_name: str, data: dict):
                 f"{source.get('title', 'Untitled')}"
             )
             print(f"   {source['url']}")
-
-        print("\n===== STARTING DEBATE =====")
-
 
     elif node_name in ("proponent", "opponent"):
 

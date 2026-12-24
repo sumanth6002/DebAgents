@@ -3,6 +3,12 @@ from uuid import uuid4
 
 
 def collect_human_response(payload: dict):
+    if payload.get("kind") == "clarification":
+        print("\n===== CLARIFICATION =====")
+        print(payload["question"])
+        print(payload["reasoning"])
+        feedback = input("Your clarification (blank to save and leave): ").strip()
+        return {"action": "clarify", "feedback": feedback} if feedback else None
 
     print("\n===== HUMAN INTERVENTION =====")
 
@@ -104,7 +110,7 @@ async def execute_debate(
                 "status"
             ) == "completed":
 
-                print("\n===== DEBATE COMPLETED =====")
+                print("\n===== INQUIRY COMPLETED =====")
 
             else:
                 print("\nDebate execution stopped.")
@@ -359,8 +365,11 @@ async def view_debate(graph, checkpointer):
             state
         )
 
+    if state.get("answer"):
+        render_update("answer", state)
 
-async def run_application():
+
+async def _run_application():
 
     from debagents.storage import open_checkpointer
     from debagents.graph import build_graph
@@ -426,6 +435,15 @@ async def run_application():
             else:
 
                 print("Invalid option.")
+
+
+async def run_application():
+    from debagents.models import close_model_clients
+
+    try:
+        await _run_application()
+    finally:
+        await close_model_clients()
 
 
 def main():

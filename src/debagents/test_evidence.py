@@ -15,7 +15,7 @@ from debagents.schemas import (
 from debagents.fact_checker import validate_report
 
 
-def main():
+def test_evidence_audit():
 
     url = "https://www.who.int/example"
 
@@ -51,7 +51,7 @@ def main():
 
     assert classify_source(
         "https://who.int.example.com"
-    ) == "unclassified"
+    ) == "unknown"
 
     argument = DebateArgument(
         speaker="Proponent",
@@ -153,4 +153,4 @@ def main():
 
 if __name__ == "__main__":
 
-    main()
+    test_evidence_audit()

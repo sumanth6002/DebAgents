@@ -8,7 +8,7 @@ from debagents.schemas import (
     DebateArgument,
     DebateVerdict,
     ModeratorDecision,
-    FactCheckReport
+    FactCheckReport, AtomicClaim, QueryClassification, FactualDraft, FactualAnswer
 )
 
 
@@ -16,6 +16,11 @@ class DebateState(TypedDict):
 
     topic: str
     context: str
+    classification: QueryClassification | None
+    claims: list[AtomicClaim]
+    factual_draft: FactualDraft | None
+    answer: FactualAnswer | None
+    telemetry: Annotated[list[dict[str, Any]], operator.add]
 
     current_round: int
     max_rounds: int
@@ -66,6 +71,11 @@ def create_initial_state(
     return {
         "topic": topic,
         "context": context,
+        "classification": None,
+        "claims": [],
+        "factual_draft": None,
+        "answer": None,
+        "telemetry": [],
         "current_round": 0,
         "max_rounds": max_rounds,
         "messages": [],
